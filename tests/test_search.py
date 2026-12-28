@@ -14,7 +14,7 @@ SPEC.loader.exec_module(client)
 
 @pytest.fixture
 def transport(monkeypatch):
-    state = {"calls": [], "payload": '{"results": [{"title": "Example", "link": "https://example.org"}]}'}
+    state = {"calls": [], "payload": '{"results": [{"title": "Example", "url": "https://example.org"}]}'}
     monkeypatch.setenv("DESEARCH_API_KEY", "test-secret")
 
     @asynccontextmanager
@@ -71,9 +71,16 @@ async def test_missing_key(monkeypatch, transport):
 
 
 async def test_forward_protocol_and_preserve_sources(transport):
-    payload = json.loads(await client.search("  sources  "))
-    assert payload["results"][0]["link"] == "https://example.org"
-    assert transport["tool"] == ("web-search", {"query": "sources"})
+    expected = {
+        "results": [{"url": "https://example.org", "title": "Example", "highlights": ["Snippet"]}],
+        "meta": {"notices": []},
+    }
+    transport["content"] = [
+        SimpleNamespace(type="text", text=json.dumps(expected)),
+        SimpleNamespace(type="text", text="Additional information"),
+    ]
+    assert json.loads(await client.search("  sources  ")) == expected
+    assert transport["tool"] == ("search-api", {"query": "sources"})
     assert transport["calls"][0][0] == "https://mcp.desearch.ai/mcp"
     assert transport["calls"][0][1]["headers"] == {"x-api-key": "test-secret"}
 
@@ -83,7 +90,7 @@ async def test_max_query(transport):
     assert len(transport["tool"][1]["query"]) == 2000
 
 
-@pytest.mark.parametrize("payload", ["not json", '"text"', "null", "12"])
+@pytest.mark.parametrize("payload", ["not json", '"text"', "null", "12", "[]", "{}", '{"results":null}'])
 async def test_malformed_response(transport, payload):
     transport["payload"] = payload
     with pytest.raises(client.SearchError):
@@ -120,7 +127,7 @@ async def test_transport_errors_redacted(transport, error):
 
 
 async def test_success_cannot_echo_key(transport):
-    transport["payload"] = '{"snippet":"test-secret"}'
+    transport["payload"] = '{"results":[{"title":"test-secret"}]}'
     assert "test-secret" not in await client.search("query")
 
 
