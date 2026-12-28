@@ -1,4 +1,4 @@
-"""A thin, credential-safe client for the hosted Desearch MCP web-search tool."""
+"""A thin, credential-safe client for the hosted Desearch MCP search-api tool."""
 
 import asyncio
 import json
@@ -40,15 +40,15 @@ async def search(query: str) -> str:
                 sse_read_timeout=TIMEOUT_SECONDS, httpx_client_factory=_http_client,
             ) as (reader, writer, _), ClientSession(reader, writer) as session:
                 await session.initialize()
-                result = await session.call_tool("web-search", {"query": query.strip()})
+                result = await session.call_tool("search-api", {"query": query.strip()})
         if result.isError:
             raise SearchError("Desearch rejected the search. Check the API key, quota and service status.")
-        texts = [block.text for block in result.content if block.type == "text"]
-        if not texts:
+        text = next((block.text for block in result.content if block.type == "text"), None)
+        if not text:
             raise SearchError("Desearch returned no readable search response.")
-        # Parse instead of treating protocol text/errors as successful results.
-        payload = json.loads("\n".join(texts))
-        if not isinstance(payload, (dict, list)):
+        # search-api returns the JSON first and may append a separate text notice.
+        payload = json.loads(text)
+        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
             raise SearchError("Desearch returned an unexpected response format.")
         return json.dumps(payload, ensure_ascii=False).replace(key, "[REDACTED]")
     except SearchError:

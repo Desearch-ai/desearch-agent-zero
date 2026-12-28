@@ -1,8 +1,9 @@
 # Desearch for Agent Zero
 
-Native Agent Zero plugin providing `desearch_search`. It forwards a query to the
-`web-search` tool at `https://mcp.desearch.ai/mcp` using the official MCP Python SDK.
-The hosted server supplies ranked source titles, links and snippets as JSON.
+The native Agent Zero tool `desearch_search` sends the trimmed `query` to
+`search-api` at `https://mcp.desearch.ai/mcp`. It returns the server's JSON
+object, including the `results` array with source titles, URLs and highlights
+when available. Separate text notices are excluded.
 
 ## Install and configure
 
